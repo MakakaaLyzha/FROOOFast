@@ -1,0 +1,30 @@
+{
+  "scope": "Static checks only. No Unity import, compilation, Editor Play Mode, build or Player run.",
+  "checks": {
+    "manifestJson": true,
+    "environmentJson": true,
+    "editorVersion": true,
+    "requirements46": true,
+    "proposedDecisions9": true,
+    "futureRequirements9": true,
+    "guidAndFileIdReferences": true,
+    "csharp9SyntaxOnly": {
+      "files": 2,
+      "syntaxErrors": 0,
+      "tool": "Roslyn 10.0.401 CSharpSyntaxTree, LanguageVersion.CSharp9",
+      "unityTypeChecking": false
+    },
+    "powershellSyntaxOnly": {
+      "files": 2,
+      "syntaxErrors": 0,
+      "tool": "System.Management.Automation.Language.Parser"
+    },
+    "buildScriptMissingEditorGuard": {
+      "observed": "stopped with Unity Editor not found",
+      "buildAttempted": false
+    }
+  },
+  "metaFiles": 13,
+  "serializedObjects": 25,
+  "errors": []
+}
