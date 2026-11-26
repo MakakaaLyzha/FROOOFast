@@ -6,6 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/FROOOFast/Scenes/Startup.unity
-    guid: d8c1abb755675b4b66ea8a229a8ecb66
+    path: Assets/FROOOFast/Scenes/SwampRace.unity
+    guid: 00000000000000000000000000000000
   m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

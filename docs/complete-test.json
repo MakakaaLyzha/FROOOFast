@@ -1,0 +1,12 @@
+{
+    "passed": true,
+    "unity": "6000.3.29f1",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "state": "Finished",
+    "time": 182.82742309570313,
+    "speed": 13.794777870178223,
+    "progress": 3098.81787109375,
+    "gates": 25,
+    "frames": 363,
+    "errors": false
+}
