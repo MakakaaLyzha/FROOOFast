@@ -19,6 +19,8 @@ namespace FroooFast
     }
     public sealed class Race
     {
+        public const float PlayerSteeringStrength=.70f;
+        public const float PlayerSteeringResponse=4.5f;
         public readonly Circuit Track=new Circuit();
         public readonly List<Racer> Cars=new List<Racer>();
         public RaceState State=RaceState.Menu;
@@ -36,9 +38,10 @@ namespace FroooFast
         public void Reset(bool start){
             Time=0;Countdown=3.5f;ResultTime=0;MessageTime=0;
             for(int i=0;i<Cars.Count;i++){
-                Racer r=Cars[i];float s=-10-(i/2)*6;
-                r.Position=Track.At(s)+Track.Right(s)*(i%2==0?-1.9f:1.9f);
-                r.Yaw=Maths.Heading(Track.Tangent(s));r.Speed=0;r.Steering=0;r.Slip=0;r.BoostEnergy=100;r.Progress=s;
+                Racer r=Cars[i];float s=i==0?-12:i==3?-27:-20;
+                float lane=i==1?-2.4f:i==2?2.4f:0;
+                r.Position=Track.At(s)+Track.Right(s)*lane;
+                r.Yaw=Maths.Heading(Track.Tangent(0));r.Speed=0;r.Steering=0;r.Slip=0;r.BoostEnergy=100;r.Progress=s;
                 r.Station=Track.Wrap(s);r.LastStation=r.Station;r.Gate=0;r.Crashes=0;r.Finished=false;r.FinishTime=-1;r.RecoveryCooldown=0;
             }
             State=start?RaceState.Countdown:RaceState.Menu;
@@ -54,13 +57,13 @@ namespace FroooFast
             float error=Maths.Angle(Maths.Heading(target-r.Position)-r.Yaw);
             float bend=Math.Abs(Maths.Angle(Maths.Heading(Track.Tangent(r.Station+24))-Maths.Heading(Track.Tangent(r.Station))));
             float top=r.Player?32:30+(r.Name=="КОМЕТА"?2:0);
-            float desired=top-Maths.Clamp(bend*11,0,9);
-            DriveInput input=new DriveInput();input.Steer=Maths.Clamp(error*2.15f,-1,1);input.Throttle=r.Speed<desired?1:0;input.Brake=r.Speed>desired+2;return input;
+            float desired=top-Maths.Clamp(bend*(r.Player?19:11),0,r.Player?17:9);
+            DriveInput input=new DriveInput();input.Steer=Maths.Clamp(-error*(r.Player?3.0f:2.15f),-1,1);input.Throttle=r.Speed<desired?1:0;input.Brake=r.Speed>desired+2;return input;
         }
         public void Recover(Racer r){
             if(r.RecoveryCooldown>0)return;
             float s=Math.Max(0,r.Gate-1)*Track.Length/8+2;
-            if(r.Gate==0)s=-10;
+            if(r.Gate==0)s=-12;
             r.Position=Track.At(s)+Track.Right(s)*(r.Player?-1.2f:1.2f);
             r.Yaw=Maths.Heading(Track.Tangent(s));r.Speed=0;r.Slip=0;r.Station=Track.Wrap(s);r.LastStation=r.Station;r.Progress=s;
             r.RecoveryCooldown=2;r.Crashes++;
@@ -80,7 +83,7 @@ namespace FroooFast
         }
         private void StepCar(Racer r,DriveInput input,float dt){
             r.RecoveryCooldown=Math.Max(0,r.RecoveryCooldown-dt);
-            r.Steering=Maths.Smooth(r.Steering,input.Steer,8,dt);
+            r.Steering=Maths.Smooth(r.Steering,input.Steer,r.Player?PlayerSteeringResponse:8,dt);
             bool off=r.RoadDistance>Circuit.HalfWidth+.5f;
             float max=off?13:34;
             bool boost=input.Boost&&r.BoostEnergy>1&&input.Throttle>0;
@@ -90,8 +93,10 @@ namespace FroooFast
             float drag=(off?1.4f:.25f)*r.Speed+.009f*r.Speed*Math.Abs(r.Speed);
             r.Speed=Maths.Clamp(r.Speed+(accel-drag)*dt,-7,max);
             r.Drifting=input.Drift&&r.Speed>9&&Math.Abs(r.Steering)>.15f;
-            r.Yaw+=r.Steering*r.Speed/(3.3f+Math.Abs(r.Speed)*.45f)*dt*(r.Drifting?1.32f:1);
-            r.Slip=Maths.Smooth(r.Slip,r.Drifting?-r.Steering*.28f:0,r.Drifting?2.8f:5.5f,dt);
+            float turn=r.Steering*r.Speed/(3.3f+Math.Abs(r.Speed)*(r.Player?.50f:.45f));
+            // In this heading convention negative yaw is a right turn in Unity.
+            r.Yaw-=turn*dt*(r.Player?PlayerSteeringStrength:1)*(r.Drifting?1.32f:1);
+            r.Slip=Maths.Smooth(r.Slip,r.Drifting?r.Steering*.22f:0,r.Drifting?2.8f:5.5f,dt);
             V2 direction=new V2((float)Math.Sin(r.Yaw+r.Slip),-(float)Math.Cos(r.Yaw+r.Slip));
             r.Position+=direction*r.Speed*dt;
             float side,dist;float s=Track.Nearest(r.Position,out side,out dist);r.Side=side;r.RoadDistance=dist;

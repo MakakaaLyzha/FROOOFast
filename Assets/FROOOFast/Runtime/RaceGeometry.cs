@@ -11,6 +11,10 @@ namespace FroooFast
         sealed class Part { public List<Vector3> Vertices=new List<Vector3>();public List<int> Indices=new List<int>();public Color Color; }
         readonly Dictionary<Color,Part> parts=new Dictionary<Color,Part>();
         public static readonly Color Bark=new Color(.43f,.30f,.17f),Leaf=new Color(.35f,.60f,.28f),Cream=new Color(.91f,.86f,.65f),Metal=new Color(.55f,.64f,.65f);
+        public static int TreesPlaced;
+        public static float MinimumTreeClearance,GarageClearance;
+        public static float RoadClearance(Circuit track,V2 point,float radius){float side,distance;track.Nearest(point,out side,out distance);return distance-Circuit.HalfWidth-radius;}
+        static bool FreeOfRoad(Circuit track,V2 point,float radius){return RoadClearance(track,point,radius)>=1.8f;}
         public void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,Vector3 normal){
             if(Vector3.Dot(Vector3.Cross(b-a,c-a),normal)<0){Vector3 swap=b;b=d;d=swap;}
             Part p;if(!parts.TryGetValue(color,out p)){p=new Part{Color=color};parts.Add(color,p);}
@@ -44,6 +48,7 @@ namespace FroooFast
             Face(World(a+ra*left,track.Height(start)+height),World(a+ra*right,track.Height(start)+height),World(b+rb*right,track.Height(end)+height),World(b+rb*left,track.Height(end)+height),color,Vector3.up);
         }
         public static GameObject MakeWorld(Circuit track){
+            TreesPlaced=0;MinimumTreeClearance=float.MaxValue;GarageClearance=0;
             RaceGeometry g=new RaceGeometry();
             g.Face(V(-600,-1.6f,-600),V(-600,-1.6f,600),V(600,-1.6f,600),V(600,-1.6f,-600),new Color(.25f,.49f,.43f),Vector3.up);
             g.Sphere(V(30,-3,0),V(235,1.8f,205),new Color(.43f,.55f,.28f),16);
@@ -55,11 +60,17 @@ namespace FroooFast
                 if(i%4==0)foreach(int side in new[]{-1,1}){V2 p=track.At(a)+track.Right(a)*(side*8.4f),q=track.At(a+7)+track.Right(a+7)*(side*8.4f);float y=track.Height(a);
                     g.Tube(World(p,y-.3f),World(p,y+1.2f),.13f,Bark,.1f);g.Tube(World(p,y+.7f),World(q,track.Height(a+7)+.7f),.09f,new Color(.61f,.46f,.26f));}
             }
-            for(int row=0;row<3;row++)for(int col=0;col<14;col++)g.Ribbon(track,row*.7f,(row+1)*.7f,-6.5f+col*13f/14,-6.5f+(col+1)*13f/14,.045f,(row+col)%2==0?Color.white:new Color(.1f,.15f,.14f));
+            // One rigid rectangle perpendicular to the straight, not bent spline strips.
+            V2 start=track.At(0),forward=track.Tangent(0),right=track.Right(0);
+            for(int row=0;row<3;row++)for(int col=0;col<14;col++){
+                float a=-1.05f+row*.7f,b=a+.7f,l=-6.5f+col*13f/14,r=l+13f/14,y=track.Height(0)+.045f;
+                g.Face(World(start+forward*a+right*l,y),World(start+forward*a+right*r,y),World(start+forward*b+right*r,y),World(start+forward*b+right*l,y),(row+col)%2==0?Color.white:new Color(.1f,.15f,.14f),Vector3.up);
+            }
             System.Random random=new System.Random(45);
             for(int i=0;i<track.Count;i+=5)foreach(int side in new[]{-1,1}){
                 float s=track.Distances[i];V2 p=track.At(s)+track.Right(s)*(side*(13+(float)random.NextDouble()*13));
-                if(i%15==0)g.Tree(p,6+(float)random.NextDouble()*4);else g.Reeds(p,2+(float)random.NextDouble()*2);
+                if(i%15==0){float height=6+(float)random.NextDouble()*4;if(FreeOfRoad(track,p,5.8f)){g.Tree(p,height);TreesPlaced++;MinimumTreeClearance=Math.Min(MinimumTreeClearance,RoadClearance(track,p,5.8f));}}
+                else {float height=2+(float)random.NextDouble()*2;if(FreeOfRoad(track,p,1.2f))g.Reeds(p,height);}
                 if(i%10==0)g.Sphere(World(p,-.9f),V(5,.7f,4),new Color(.43f,.59f,.29f),8);
             }
             for(int i=0;i<85;i++){
@@ -67,9 +78,12 @@ namespace FroooFast
                 g.Sphere(World(p,-.65f),V(1.9f,.07f,1.5f),new Color(.32f,.56f,.27f),8);
                 if(i%3==0){for(int j=0;j<5;j++){float a=j*Mathf.PI*.4f;g.Sphere(World(p,-.4f)+V(Mathf.Cos(a)*.26f,0,Mathf.Sin(a)*.26f),V(.34f,.22f,.18f),new Color(.96f,.72f,.74f),6);}g.Sphere(World(p,-.2f),V(.15f,.12f,.15f),new Color(.98f,.77f,.24f),6);}
             }
-            for(int i=0;i<18;i++){float s=i*track.Length/18;V2 p=track.At(s)+track.Right(s)*(i%2==0?15:-15);g.Tube(World(p,-.7f),World(p,.8f),.3f,Cream,.25f);g.Sphere(World(p,1),V(1.4f,.56f,1.4f),new Color(.8f,.36f,.3f),10);g.Sphere(World(p,1.49f)+V(.4f,0,0),V(.23f,.06f,.23f),Cream,6);}
+            for(int i=0;i<18;i++){float s=i*track.Length/18;V2 p=track.At(s)+track.Right(s)*(i%2==0?15:-15);if(!FreeOfRoad(track,p,1.6f))continue;g.Tube(World(p,-.7f),World(p,.8f),.3f,Cream,.25f);g.Sphere(World(p,1),V(1.4f,.56f,1.4f),new Color(.8f,.36f,.3f),10);g.Sphere(World(p,1.49f)+V(.4f,0,0),V(.23f,.06f,.23f),Cream,6);}
             // Garage built from posts, planked platform and a pitched roof, no block placeholders.
-            V2 garage=track.At(-25)+track.Right(-25)*-26;float gx=garage.X,gz=garage.Z;
+            V2 garage=new V2();bool garagePlaced=false;
+            for(float offset=26;offset<=100;offset+=4){V2 candidate=track.At(-25)+track.Right(-25)*-offset;if(!FreeOfRoad(track,candidate,10))continue;garage=candidate;garagePlaced=true;break;}
+            if(!garagePlaced)throw new InvalidOperationException("No safe roadside garage position.");
+            GarageClearance=RoadClearance(track,garage,10);float gx=garage.X,gz=garage.Z;
             for(int i=0;i<8;i++)g.Tube(V(gx-6+i*1.7f,-1,gz+5),V(gx-6+i*1.7f,4,gz+5),.24f,Bark);
             foreach(float x in new[]{gx-6,gx+6})g.Tube(V(x,-1,gz-4),V(x,4,gz-4),.3f,Bark);
             g.Face(V(gx-7,4,gz-5),V(gx,6.4f,gz-5),V(gx,6.4f,gz+6),V(gx-7,4,gz+6),new Color(.65f,.4f,.27f),V(-1,1,0));
@@ -92,43 +106,53 @@ namespace FroooFast
             GameObject gate=g.Build("Start and finish gate",parent);gate.transform.position=World(track.At(0),track.Height(0));gate.transform.rotation=Quaternion.Euler(0,-Maths.Heading(track.Tangent(0))*Mathf.Rad2Deg,0);
             foreach(int side in new[]{1}){
                 GameObject label=new GameObject("FROOOFAST sign");label.transform.SetParent(gate.transform,false);label.transform.localPosition=V(0,5.24f,side*.09f);label.transform.localRotation=Quaternion.Euler(0,180,0);label.transform.localScale=Vector3.one;
-                var text=label.AddComponent<TextMesh>();text.text="FROOOFAST  /  START";text.anchor=TextAnchor.MiddleCenter;text.alignment=TextAlignment.Center;text.fontSize=66;text.characterSize=.28f;text.color=Cream;text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");label.GetComponent<MeshRenderer>().sharedMaterial=text.font.material;
+                var text=label.AddComponent<TextMesh>();text.text="FROOOFAST / START";text.anchor=TextAnchor.MiddleCenter;text.alignment=TextAlignment.Center;text.fontSize=66;text.characterSize=.18f;text.color=Cream;text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");label.GetComponent<MeshRenderer>().sharedMaterial=text.font.material;
             }
         }
         public static GameObject MakeCar(Color paint,Transform parent){
             RaceGeometry g=new RaceGeometry();
-            float[][] rings={new[]{-2.25f,.65f,.2f,.70f},new[]{-2.05f,.94f,.30f,.78f},new[]{-1.25f,1.04f,.34f,.8f},new[]{.95f,1.04f,.35f,.8f},new[]{1.95f,.95f,.31f,.77f},new[]{2.22f,.77f,.24f,.76f}};
+            // Original low-poly Yaris-inspired five-door hatchback: short nose and upright hatch.
+            float[][] rings={new[]{-1.92f,.60f,.20f,.71f},new[]{-1.73f,.88f,.29f,.75f},new[]{-1.05f,.94f,.36f,.79f},new[]{.85f,.95f,.39f,.81f},new[]{1.55f,.90f,.28f,.76f},new[]{1.80f,.72f,.16f,.68f}};
             for(int k=0;k<rings.Length-1;k++)for(int j=0;j<20;j++){
                 float a=j*Mathf.PI/10,b=(j+1)*Mathf.PI/10;Vector3 p=Ring(rings[k],a),q=Ring(rings[k+1],a),r=Ring(rings[k+1],b),s=Ring(rings[k],b);g.Face(p,q,r,s,paint,V(Mathf.Cos(a),Mathf.Sin(a),0));
             }
-            g.Sphere(V(0,.78f,-2.12f),V(.83f,.25f,.16f),paint);g.Sphere(V(0,.77f,2.13f),V(.84f,.24f,.15f),paint);
-            g.Sphere(V(0,1.82f,.12f),V(.88f,.1f,1.01f),paint);
+            foreach(int end in new[]{0,rings.Length-1})for(int j=0;j<20;j++){
+                float a=j*Mathf.PI/10,b=(j+1)*Mathf.PI/10;float[] r=rings[end];Vector3 center=V(0,r[3],r[0]);
+                g.Face(center,Ring(r,a),Ring(r,b),center,paint,end==0?Vector3.back:Vector3.forward);
+            }
+            g.Sphere(V(0,1.96f,.28f),V(.84f,.105f,.90f),paint);
             Color glass=new Color(.2f,.35f,.37f),dark=new Color(.1f,.15f,.15f);
-            g.Face(V(-.91f,1.07f,-1.15f),V(.91f,1.07f,-1.15f),V(.76f,1.76f,-.72f),V(-.76f,1.76f,-.72f),glass,Vector3.back);
-            g.Face(V(-.91f,1.07f,1.43f),V(-.76f,1.76f,.95f),V(.76f,1.76f,.95f),V(.91f,1.07f,1.43f),glass,Vector3.forward);
+            g.Face(V(-.87f,1.12f,-1.05f),V(.87f,1.12f,-1.05f),V(.73f,1.90f,-.43f),V(-.73f,1.90f,-.43f),glass,Vector3.back);
+            g.Face(V(-.81f,1.26f,1.61f),V(-.73f,1.90f,1.02f),V(.73f,1.90f,1.02f),V(.81f,1.26f,1.61f),glass,Vector3.forward);
+            g.Face(V(-.81f,.77f,1.835f),V(.81f,.77f,1.835f),V(.81f,1.26f,1.63f),V(-.81f,1.26f,1.63f),paint,Vector3.forward);
             foreach(float side in new[]{-1f,1f}){
-                g.Face(V(side*.91f,1.07f,-1.08f),V(side*.77f,1.75f,-.69f),V(side*.77f,1.75f,.9f),V(side*.91f,1.07f,1.36f),glass,Vector3.right*side);
-                g.Tube(V(side*.91f,1.06f,.2f),V(side*.77f,1.75f,.2f),.035f,paint);
-                g.Sphere(V(side*1.1f,1.17f,-.83f),V(.18f,.1f,.22f),paint);
-                g.Sphere(V(side*1.04f,.77f,.1f),V(.016f,.025f,1.65f),dark);
-                g.Sphere(V(side*1.045f,1.01f,.65f),V(.025f,.025f,.15f),Metal);
-                foreach(float z in new[]{-1.4f,1.4f}){
-                    g.Tube(V(side*.88f,.46f,z),V(side*1.22f,.46f,z),.45f,dark);
-                    g.Tube(V(side*1.23f,.46f,z),V(side*1.25f,.46f,z),.28f,Metal);
-                    g.Sphere(V(side*1.27f,.46f,z),V(.025f,.1f,.1f),dark,8);
+                g.Face(V(side*.89f,1.13f,-.97f),V(side*.74f,1.90f,-.40f),V(side*.74f,1.90f,.98f),V(side*.86f,1.23f,1.51f),glass,Vector3.right*side);
+                g.Tube(V(side*.89f,1.13f,.23f),V(side*.74f,1.90f,.23f),.042f,paint);
+                g.Tube(V(side*.86f,1.23f,1.51f),V(side*.74f,1.90f,.98f),.055f,paint);
+                g.Sphere(V(side*1.02f,1.24f,-.79f),V(.16f,.10f,.19f),paint);
+                g.Sphere(V(side*.96f,.80f,.04f),V(.016f,.022f,1.34f),dark);
+                foreach(float z in new[]{-.34f,.71f})g.Sphere(V(side*.96f,1.12f,z),V(.022f,.025f,.11f),Metal);
+                foreach(float z in new[]{-1.18f,1.19f}){
+                    g.Tube(V(side*.86f,.40f,z),V(side*1.15f,.40f,z),.39f,dark);
+                    g.Tube(V(side*1.16f,.40f,z),V(side*1.18f,.40f,z),.25f,Metal);
+                    g.Sphere(V(side*1.20f,.40f,z),V(.025f,.09f,.09f),dark,8);
                 }
             }
-            g.Sphere(V(0,.49f,2.15f),V(.83f,.09f,.11f),Metal);g.Sphere(V(0,.49f,-2.16f),V(.83f,.09f,.11f),Metal);
-            foreach(float x in new[]{-.55f,.55f}){g.Sphere(V(x,.86f,2.13f),V(.29f,.12f,.05f),new Color(.85f,.13f,.19f));g.Sphere(V(x,.85f,-2.15f),V(.3f,.1f,.05f),new Color(1,.94f,.69f));}
-            g.Face(V(-.27f,.62f,2.23f),V(.27f,.62f,2.23f),V(.27f,.85f,2.23f),V(-.27f,.85f,2.23f),dark,Vector3.forward);
+            g.Sphere(V(0,.55f,1.76f),V(.78f,.09f,.10f),paint);g.Sphere(V(0,.53f,-1.84f),V(.78f,.09f,.10f),paint);
+            g.Sphere(V(0,.66f,-1.925f),V(.54f,.14f,.025f),dark);
+            foreach(float x in new[]{-.69f,.69f}){g.Sphere(V(x,1.20f,1.75f),V(.115f,.27f,.055f),new Color(.85f,.13f,.19f));g.Sphere(V(x,1.00f,-1.73f),V(.23f,.115f,.08f),new Color(1,.96f,.76f));}
+            g.Face(V(-.26f,.82f,1.845f),V(.26f,.82f,1.845f),V(.26f,1.03f,1.845f),V(-.26f,1.03f,1.845f),dark,Vector3.forward);
+            // Small chrome badge and a rear wiper make the hatchback silhouette readable.
+            g.Sphere(V(0,1.15f,1.70f),V(.065f,.045f,.025f),Metal,8);
+            g.Tube(V(-.32f,1.31f,1.585f),V(.32f,1.31f,1.585f),.015f,dark);
             // Frog leans out of the driver's window. Separate anatomy, eyes and orange scarf.
-            Vector3 head=V(-.88f,1.6f,-.3f);Color skin=new Color(.44f,.76f,.17f);
+            Vector3 head=V(-.87f,1.69f,-.22f);Color skin=new Color(.44f,.76f,.17f);
             g.Sphere(head,V(.33f,.29f,.30f),skin);g.Sphere(head+V(0,-.28f,.05f),V(.26f,.3f,.25f),skin);
             foreach(float x in new[]{-.17f,.17f}){g.Sphere(head+V(x,.24f,-.04f),V(.15f,.16f,.14f),skin);g.Sphere(head+V(x,.25f,-.15f),V(.1f,.11f,.05f),Cream);g.Sphere(head+V(x,.25f,-.19f),V(.046f,.075f,.027f),dark);}
             Color orange=new Color(.97f,.43f,.13f);g.Sphere(head+V(0,-.19f,0),V(.34f,.08f,.3f),orange);g.Sphere(head+V(-.2f,-.15f,.33f),V(.13f,.06f,.4f),orange);
-            return g.Build("Frog sedan",parent);
+            return g.Build("Toyota Yaris - frog hatchback",parent);
         }
-        static Vector3 Ring(float[] r,float angle){return V(Mathf.Cos(angle)*r[1],r[3]+Mathf.Sin(angle)*r[2],r[0]);}
+        static Vector3 Ring(float[] r,float angle){float x=Mathf.Cos(angle),y=Mathf.Sin(angle);return V(Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),.55f)*r[1],r[3]+Mathf.Sign(y)*Mathf.Pow(Mathf.Abs(y),.55f)*r[2],r[0]);}
     }
 }
 

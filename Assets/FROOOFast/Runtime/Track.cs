@@ -31,7 +31,7 @@ namespace FroooFast
                 new V2(0,0),new V2(0,-70),new V2(30,-132),new V2(103,-144),
                 new V2(160,-100),new V2(128,-36),new V2(181,29),new V2(155,100),
                 new V2(80,126),new V2(9,84),new V2(-55,122),new V2(-109,59),
-                new V2(-85,-13),new V2(-38,-26)
+                new V2(-85,-13),new V2(-45,40),new V2(0,50)
             };
             int n = knots.Length * 32;
             Points = new V2[n]; Tangents = new V2[n]; Distances = new float[n + 1];
@@ -39,6 +39,8 @@ namespace FroooFast
                 int k=i/32; float t=(i%32)/32f, t2=t*t, t3=t2*t;
                 V2 a=knots[(k+knots.Length-1)%knots.Length],b=knots[k],c=knots[(k+1)%knots.Length],d=knots[(k+2)%knots.Length];
                 Points[i]=(b*2+(c-a)*t+(a*2-b*5+c*4-d)*t2+(b*3-a-c*3+d)*t3)*.5f;
+                // A genuinely straight approach on both sides of the finish line.
+                if(i<32||i>=n-32){float blend=Maths.Clamp((Math.Abs(Points[i].Z)-30)/20,0,1);blend=blend*blend*(3-2*blend);Points[i].X*=blend;}
             }
             for(int i=0;i<n;i++) {
                 Distances[i+1]=Distances[i]+(Points[(i+1)%n]-Points[i]).Length;
@@ -55,8 +57,8 @@ namespace FroooFast
             return V2.Lerp(Points[lo],Points[(lo+1)%Count],t);
         }
         public V2 Tangent(float s) { return (At(s+1)-At(s-1)).Unit; }
-        public V2 Right(float s) { V2 t=Tangent(s); return new V2(-t.Z,t.X); }
-        public float Height(float s) { return .3f+(float)Math.Sin(Wrap(s)/Length*Math.PI*6)*.28f; }
+        public V2 Right(float s) { V2 t=Tangent(s); return new V2(t.Z,-t.X); }
+        public float Height(float s) { float station=Wrap(s),distance=Math.Min(station,Length-station);float blend=Maths.Clamp((distance-40)/20,0,1);blend=blend*blend*(3-2*blend);return .3f+(float)Math.Sin(station/Length*Math.PI*6)*.28f*blend; }
 
         public float Nearest(V2 p,out float lateral,out float distance) {
             float best=float.MaxValue,station=0; lateral=0;
@@ -64,7 +66,7 @@ namespace FroooFast
                 V2 a=Points[i],b=Points[(i+1)%Count],ab=b-a;
                 float t=Maths.Clamp(V2.Dot(p-a,ab)/V2.Dot(ab,ab),0,1);
                 V2 q=a+ab*t;float ds=V2.Dot(p-q,p-q);
-                if(ds<best){best=ds;station=Distances[i]+ab.Length*t;V2 r=new V2(-ab.Z,ab.X).Unit;lateral=V2.Dot(p-q,r);}
+                if(ds<best){best=ds;station=Distances[i]+ab.Length*t;V2 r=new V2(ab.Z,-ab.X).Unit;lateral=V2.Dot(p-q,r);}
             }
             distance=(float)Math.Sqrt(best); return station;
         }
