@@ -1,0 +1,15 @@
+{
+    "passed": true,
+    "unity": "6000.3.29f1",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "state": "Menu",
+    "time": 0.0,
+    "speed": 0.0,
+    "progress": -12.0,
+    "gates": 0,
+    "frames": 26,
+    "errors": false,
+    "soundToggleVerified": true,
+    "treeClearance": 1.8313121795654297,
+    "garageClearance": 9.199999809265137
+}

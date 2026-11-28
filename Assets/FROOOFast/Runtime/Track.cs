@@ -20,19 +20,23 @@ namespace FroooFast
     {
         public const float HalfWidth = 6.8f;
         public const int Laps = 3;
+        public readonly int Level;
         public readonly V2[] Points, Tangents;
         public readonly float[] Distances;
         public readonly float Length;
         public int Count { get { return Points.Length; } }
 
-        public Circuit()
+        public Circuit(int level=0)
         {
+            Level=Math.Max(0,Math.Min(2,level));
             V2[] knots = {
                 new V2(0,0),new V2(0,-70),new V2(30,-132),new V2(103,-144),
                 new V2(160,-100),new V2(128,-36),new V2(181,29),new V2(155,100),
                 new V2(80,126),new V2(9,84),new V2(-55,122),new V2(-109,59),
                 new V2(-85,-13),new V2(-45,40),new V2(0,50)
             };
+            if(Level==1)knots=new[]{new V2(0,0),new V2(0,-65),new V2(40,-110),new V2(100,-100),new V2(130,-45),new V2(90,0),new V2(135,60),new V2(110,115),new V2(35,130),new V2(-15,95),new V2(-70,120),new V2(-115,70),new V2(-105,10),new V2(-65,5),new V2(-35,55),new V2(0,50)};
+            if(Level==2)knots=new[]{new V2(0,0),new V2(0,-70),new V2(45,-110),new V2(120,-90),new V2(150,-30),new V2(130,40),new V2(155,100),new V2(95,135),new V2(20,110),new V2(-55,130),new V2(-100,85),new V2(-105,20),new V2(-65,10),new V2(-40,55),new V2(0,50)};
             int n = knots.Length * 32;
             Points = new V2[n]; Tangents = new V2[n]; Distances = new float[n + 1];
             for (int i=0;i<n;i++) {
@@ -58,7 +62,11 @@ namespace FroooFast
         }
         public V2 Tangent(float s) { return (At(s+1)-At(s-1)).Unit; }
         public V2 Right(float s) { V2 t=Tangent(s); return new V2(t.Z,-t.X); }
-        public float Height(float s) { float station=Wrap(s),distance=Math.Min(station,Length-station);float blend=Maths.Clamp((distance-40)/20,0,1);blend=blend*blend*(3-2*blend);return .3f+(float)Math.Sin(station/Length*Math.PI*6)*.28f*blend; }
+        public float Height(float s) {
+            float station=Wrap(s),u=station/Length,distance=Math.Min(station,Length-station),blend=Maths.Clamp((distance-40)/20,0,1);blend=blend*blend*(3-2*blend);
+            float hill=Level==0?2.9f*(float)Math.Pow(Math.Sin(u*Math.PI*2),2):Level==1?.45f*(float)Math.Sin(u*Math.PI*6):u>.18f&&u<.31f?2.5f*(float)Math.Pow(Math.Sin((u-.18f)/.13f*Math.PI),2):0;
+            return .3f+hill*blend;
+        }
 
         public float Nearest(V2 p,out float lateral,out float distance) {
             float best=float.MaxValue,station=0; lateral=0;
