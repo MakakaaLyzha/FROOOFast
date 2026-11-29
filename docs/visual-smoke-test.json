@@ -1,0 +1,17 @@
+{
+    "passed": true,
+    "unity": "6000.3.29f1",
+    "gpu": "Intel(R) UHD Graphics",
+    "state": "Racing",
+    "time": 3.3666832447052,
+    "speed": 25.41032600402832,
+    "progress": 53.31207275390625,
+    "gates": 1,
+    "frames": 77,
+    "errors": false,
+    "soundToggleVerified": true,
+    "smokeEmitted": 591.7362670898438,
+    "greenMapArrow": true,
+    "treeClearance": 1.8313121795654297,
+    "garageClearance": 9.199999809265137
+}

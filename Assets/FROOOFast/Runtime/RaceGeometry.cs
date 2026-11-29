@@ -8,7 +8,7 @@ namespace FroooFast
     /// <summary>Original, deterministic meshes. Static scenery is batched by material.</summary>
     public sealed class RaceGeometry
     {
-        sealed class Part { public List<Vector3> Vertices=new List<Vector3>();public List<int> Indices=new List<int>();public Color Color; }
+        sealed class Part { public List<Vector3> Vertices=new List<Vector3>(),Normals=new List<Vector3>();public List<int> Indices=new List<int>();public Color Color; }
         readonly Dictionary<Color,Part> parts=new Dictionary<Color,Part>();
         public static readonly Color Bark=new Color(.43f,.30f,.17f),Leaf=new Color(.35f,.60f,.28f),Cream=new Color(.91f,.86f,.65f),Metal=new Color(.55f,.64f,.65f);
         public static int TreesPlaced;
@@ -16,28 +16,31 @@ namespace FroooFast
         public static float RoadClearance(Circuit track,V2 point,float radius){float side,distance;track.Nearest(point,out side,out distance);return distance-Circuit.HalfWidth-radius;}
         static bool FreeOfRoad(Circuit track,V2 point,float radius){return RoadClearance(track,point,radius)>=1.8f;}
         public void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,Vector3 normal){
-            if(Vector3.Dot(Vector3.Cross(b-a,c-a),normal)<0){Vector3 swap=b;b=d;d=swap;}
+            SmoothFace(a,b,c,d,color,normal,normal,normal,normal);
+        }
+        void SmoothFace(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,Vector3 na,Vector3 nb,Vector3 nc,Vector3 nd){
+            if(Vector3.Dot(Vector3.Cross(b-a,c-a),na+nb+nc+nd)<0){Vector3 swap=b;b=d;d=swap;swap=nb;nb=nd;nd=swap;}
             Part p;if(!parts.TryGetValue(color,out p)){p=new Part{Color=color};parts.Add(color,p);}
-            int n=p.Vertices.Count;p.Vertices.AddRange(new[]{a,b,c,d});p.Indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            int n=p.Vertices.Count;p.Vertices.AddRange(new[]{a,b,c,d});p.Normals.AddRange(new[]{na.normalized,nb.normalized,nc.normalized,nd.normalized});p.Indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
         }
         public void Sphere(Vector3 center,Vector3 size,Color color,int detail=12){
             for(int i=0;i<detail;i++)for(int j=0;j<detail*2;j++){
                 Vector3 a=SpherePoint(i,j,detail),b=SpherePoint(i+1,j,detail),c=SpherePoint(i+1,j+1,detail),d=SpherePoint(i,j+1,detail);
-                Vector3 normal=(a+b+c+d).normalized;
-                Face(center+Vector3.Scale(a,size),center+Vector3.Scale(b,size),center+Vector3.Scale(c,size),center+Vector3.Scale(d,size),color,normal);
+                Vector3 inverse=new Vector3(1/size.x,1/size.y,1/size.z);
+                SmoothFace(center+Vector3.Scale(a,size),center+Vector3.Scale(b,size),center+Vector3.Scale(c,size),center+Vector3.Scale(d,size),color,Vector3.Scale(a,inverse),Vector3.Scale(b,inverse),Vector3.Scale(c,inverse),Vector3.Scale(d,inverse));
             }
         }
         static Vector3 SpherePoint(int i,int j,int detail){float a=i*Mathf.PI/detail,b=j*Mathf.PI/detail;return new Vector3(Mathf.Sin(a)*Mathf.Cos(b),Mathf.Cos(a),Mathf.Sin(a)*Mathf.Sin(b));}
         public void Tube(Vector3 a,Vector3 b,float radius,Color color,float endRadius=-1){
             if(endRadius<0)endRadius=radius;Vector3 up=(b-a).normalized,right=Vector3.Cross(up,Mathf.Abs(up.z)>.9f?Vector3.right:Vector3.forward).normalized,forward=Vector3.Cross(up,right);
             for(int i=0;i<12;i++){float t=i*Mathf.PI/6,u=(i+1)*Mathf.PI/6;Vector3 r=right*Mathf.Cos(t)+forward*Mathf.Sin(t),s=right*Mathf.Cos(u)+forward*Mathf.Sin(u);
-                Face(a+r*radius,b+r*endRadius,b+s*endRadius,a+s*radius,color,(r+s).normalized);
+                SmoothFace(a+r*radius,b+r*endRadius,b+s*endRadius,a+s*radius,color,r,r,s,s);
                 Face(b,b+s*endRadius,b+r*endRadius,b,color,up);
             }
         }
         public GameObject Build(string name,Transform parent=null){
             GameObject root=new GameObject(name);if(parent!=null)root.transform.SetParent(parent,false);
-            foreach(Part p in parts.Values){GameObject child=new GameObject("Mesh");child.transform.SetParent(root.transform,false);Mesh mesh=new Mesh{name=name+" geometry",indexFormat=IndexFormat.UInt32};mesh.SetVertices(p.Vertices);mesh.SetTriangles(p.Indices,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+            foreach(Part p in parts.Values){GameObject child=new GameObject("Mesh");child.transform.SetParent(root.transform,false);Mesh mesh=new Mesh{name=name+" geometry",indexFormat=IndexFormat.UInt32};mesh.SetVertices(p.Vertices);mesh.SetTriangles(p.Indices,0);mesh.SetNormals(p.Normals);mesh.RecalculateBounds();
                 child.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=child.AddComponent<MeshRenderer>();var material=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=p.Color,name=name+" material"};material.SetFloat("_Smoothness",.3f);renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.On;}
             return root;
         }
@@ -100,7 +103,7 @@ namespace FroooFast
             Tube(World(p,-1),World(p,height-1),.48f,Bark,.24f);Sphere(World(p,height-1),V(3.7f,3,3.4f),Leaf,8);Sphere(World(p,height)+V(-2,0,.6f),V(2.6f,2.6f,2.7f),new Color(.44f,.66f,.31f),8);Sphere(World(p,height+1)+V(1.6f,0,-1),V(2.7f,2.3f,2.5f),new Color(.51f,.69f,.34f),8);
         }
         void Reeds(V2 p,float height){for(int j=0;j<3;j++){Vector3 v=World(p,-.8f)+V((j-1)*.4f,0,(j%2)*.35f);Tube(v,v+Vector3.up*height,.06f,new Color(.49f,.6f,.25f),.03f);Sphere(v+Vector3.up*(height-.1f),V(.15f,.48f,.15f),new Color(.37f,.27f,.16f),6);}}
-        static void MakeGate(Circuit track,Transform parent){
+        public static void MakeGate(Circuit track,Transform parent){
             RaceGeometry g=new RaceGeometry();g.Tube(V(-7.7f,0,0),V(-7.7f,6.5f,0),.32f,Bark);g.Tube(V(7.7f,0,0),V(7.7f,6.5f,0),.32f,Bark);g.Tube(V(-8,6.1f,0),V(8,6.1f,0),.25f,Bark);
             g.Face(V(-7,4.5f,.07f),V(7,4.5f,.07f),V(7,6,.07f),V(-7,6,.07f),new Color(.19f,.39f,.25f),Vector3.forward);
             g.Face(V(7,4.5f,-.07f),V(-7,4.5f,-.07f),V(-7,6,-.07f),V(7,6,-.07f),new Color(.19f,.39f,.25f),Vector3.back);

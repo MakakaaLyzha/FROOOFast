@@ -7,6 +7,7 @@ namespace FroooFast
         static Vector3 V(float x,float y,float z){return new Vector3(x,y,z);}
         static readonly Color Wood=new Color(.48f,.30f,.16f),Green=new Color(.24f,.47f,.20f),White=new Color(.92f,.90f,.80f);
         public static GameObject MakeLevel(Circuit track){
+            if(track.Level==2)return ReferenceWorld.MakeKitchen(track);
             GameObject root=RaceGeometry.MakeWorld(track);var g=new RaceGeometry();
             var random=new System.Random(410+track.Level);
             for(int i=0;i<72;i++){
@@ -49,19 +50,7 @@ namespace FroooFast
             g.Tube(c,c+Vector3.up*7,3.2f,White,3.8f);g.Tube(c+Vector3.up*7.02f,c+Vector3.up*7.05f,3.25f,new Color(.24f,.12f,.06f));
             for(int j=0;j<12;j++){float a=j*Mathf.PI*2/12,b=(j+1)*Mathf.PI*2/12;g.Tube(c+V(4+Mathf.Cos(a)*1.9f,3.5f+Mathf.Sin(a)*2.3f,0),c+V(4+Mathf.Cos(b)*1.9f,3.5f+Mathf.Sin(b)*2.3f,0),.55f,White);}
         }
-        public static GameObject MakeLobby(){
-            var g=new RaceGeometry();g.Face(V(-80,-.8f,-80),V(-80,-.8f,80),V(80,-.8f,80),V(80,-.8f,-80),new Color(.17f,.35f,.29f),Vector3.up);
-            for(int j=0;j<26;j++){float z=-10+j*.8f;g.Face(V(-12,0,z),V(12,0,z),V(12,0,z+.73f),V(-12,0,z+.73f),new Color(.48f+j%3*.025f,.33f,.19f),Vector3.up);}
-            foreach(float x in new[]{-10f,10f})foreach(float z in new[]{-6f,9f})g.Tube(V(x,-1,z),V(x,7,z),.35f,Wood);
-            for(int j=0;j<18;j++){float x=-10+j*1.2f;g.Tube(V(x,0,10),V(x,7,10),.55f,Wood);}
-            g.Face(V(-12,7,-8),V(0,10,-8),V(0,10,12),V(-12,7,12),new Color(.46f,.24f,.17f),V(-1,1,0));g.Face(V(0,10,-8),V(12,7,-8),V(12,7,12),V(0,10,12),new Color(.57f,.30f,.20f),V(1,1,0));
-            // Workbench, tool rack, spare tyres and swamp foliage stay static.
-            g.Face(V(-8,2.8f,7),V(8,2.8f,7),V(8,2.8f,9),V(-8,2.8f,9),RaceGeometry.Cream,Vector3.up);
-            for(int i=0;i<8;i++){float x=-7+i*2;g.Tube(V(x,4,9.35f),V(x+.3f,5.5f,9.35f),.12f,RaceGeometry.Metal);g.Sphere(V(x+.3f,5.6f,9.35f),V(.33f,.23f,.15f),RaceGeometry.Metal,7);}
-            for(int i=0;i<20;i++){float a=i*Mathf.PI*2/20;Vector3 c=V(Mathf.Cos(a)*24,-.6f,Mathf.Sin(a)*24);g.Tube(c,c+Vector3.up*7,.4f,Wood);g.Sphere(c+Vector3.up*7,V(4,3,4),Green,8);g.Sphere(c+V(2,.1f,1),V(3,.08f,2),new Color(.33f,.53f,.25f),8);}
-            for(int i=0;i<3;i++)g.Tube(V(7,.1f+i*.7f,5),V(7,.7f+i*.7f,5),1.2f,new Color(.08f,.11f,.11f));
-            var root=g.Build("Swamp workshop lobby");root.transform.position=V(650,0,0);return root;
-        }
+        public static GameObject MakeLobby(){return ReferenceWorld.MakeLobby();}
         public static GameObject MakeFrog(int outfit,Transform parent,bool standing){
             var g=new RaceGeometry();Color skin=new Color(.42f,.72f,.16f),dark=new Color(.06f,.11f,.07f),cloth=outfit==0?new Color(.97f,.4f,.12f):outfit==1?new Color(.20f,.45f,.68f):new Color(.8f,.65f,.21f);
             Vector3 hip=V(0,standing?1.05f:.2f,0),head=hip+V(0,1.15f,-.08f);
@@ -69,9 +58,9 @@ namespace FroooFast
             foreach(float side in new[]{-1f,1f}){
                 Vector3 eye=head+V(side*.32f,.32f,-.21f);g.Sphere(eye,V(.24f,.27f,.23f),skin);g.Sphere(eye+V(0,.01f,-.15f),V(.17f,.18f,.09f),White);g.Sphere(eye+V(0,.01f,-.22f),V(.09f,.12f,.035f),dark);g.Sphere(eye+V(-.03f,.07f,-.25f),Vector3.one*.035f,Color.white,6);
                 Vector3 knee=hip+V(side*.35f,-.35f,.12f),foot=V(side*.4f,.12f,-.19f);if(standing){g.Tube(hip+V(side*.2f,0,0),knee,.18f,skin);g.Tube(knee,foot+V(0,.13f,0),.13f,skin);g.Sphere(foot,V(.28f,.12f,.40f),skin);}
-                Vector3 shoulder=hip+V(side*.35f,.7f,0),elbow=hip+V(side*.64f,.30f,-.10f),hand=hip+V(side*(side>0?1.04f:.49f),side>0?.85f:.1f,-.25f);g.Tube(shoulder,elbow,.12f,skin);g.Tube(elbow,hand,.10f,skin);g.Sphere(hand,V(.19f,.09f,.17f),skin);
+                Vector3 shoulder=hip+V(side*.35f,.7f,0),elbow=hip+V(side*.64f,standing&&side<0?.65f:.30f,-.10f),hand=hip+V(side*(standing&&side<0?1.10f:.49f),standing&&side<0?.7f:.1f,-.25f);g.Tube(shoulder,elbow,.12f,skin);g.Tube(elbow,hand,.10f,skin);g.Sphere(hand,V(.19f,.09f,.17f),skin);
             }
-            g.Tube(head+V(-.25f,-.12f,-.42f),head+V(.25f,-.12f,-.42f),.025f,dark);g.Sphere(hip+V(0,.9f,0),V(.45f,.10f,.35f),cloth);
+            g.Tube(head+V(-.25f,-.12f,-.42f),head+V(.25f,-.12f,-.42f),.025f,dark);g.Sphere(hip+V(0,.9f,0),V(.52f,.13f,.43f),cloth);
             if(outfit==1){g.Tube(head+V(0,.38f,0),head+V(0,.55f,0),.53f,cloth,.4f);g.Sphere(head+V(0,.4f,-.39f),V(.56f,.055f,.30f),cloth);}
             if(outfit==2)foreach(float x in new[]{-.32f,.32f})g.Sphere(head+V(x,.32f,-.40f),V(.23f,.18f,.045f),new Color(.12f,.22f,.24f));
             return g.Build("Frog outfit "+outfit,parent);

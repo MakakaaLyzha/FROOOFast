@@ -23,3 +23,5 @@ https://unity.com/releases/editor/whats-new/6000.3.29f1
 https://docs.unity.com/en-us/engine/6000.3/manual/packages-list/packages-all/pack-core/com-unity-render-pipelines-universal
 
 Старый кубовый стартовый экран удалён. История ранней подготовки доступна в Git.
+
+Оформление 0.5: ReferenceWorld.cs, HudGraphics.cs, RaceHUD.cs, Timber.shader и TireSmoke.shader созданы для проекта по визуальным референсам пользователя. Файлы изображений-референсов не включались в сборку. Новых сторонних ресурсов в этом обновлении нет.

@@ -28,11 +28,12 @@ namespace FroooFast.Editor
                 if(level==0){controller.minimumTreeClearance=RaceGeometry.MinimumTreeClearance;controller.garageClearance=RaceGeometry.GarageClearance;}
                 controller.hazards[level]=RaceHazards.Create(circuit,controller.levelRoots[level].transform);
             }
-            controller.lobbyRoot=WorldThemes.MakeLobby().transform;controller.lobbyCars=new Transform[3];controller.outfitViews=new Transform[3];
+            controller.lobbyRoot=WorldThemes.MakeLobby().transform;
+            controller.tireSmokeMaterial=new Material(Shader.Find("FROOOFast/TireSmoke")){name="Soft tyre smoke"};controller.lobbyCars=new Transform[3];controller.outfitViews=new Transform[3];
             Material vehicleMaterial=VehicleMaterial();
             for(int j=0;j<3;j++){
-                var car=ImportedCar(j,vehicleMaterial,controller.lobbyRoot);car.transform.localPosition=new Vector3(0,.05f,0);car.transform.localRotation=Quaternion.Euler(0,-14,0);controller.lobbyCars[j]=car.transform;
-                var frog=WorldThemes.MakeFrog(j,controller.lobbyRoot,true);frog.transform.localPosition=new Vector3(-1.8f,0,0);frog.transform.localScale=Vector3.one*.8f;frog.transform.localRotation=Quaternion.Euler(0,-12,0);controller.outfitViews[j]=frog.transform;
+                var car=ImportedCar(j,vehicleMaterial,controller.lobbyRoot);car.transform.localPosition=new Vector3(0,.05f,0);car.transform.localRotation=Quaternion.Euler(0,0,0);car.transform.localScale=Vector3.one*1.2f;controller.lobbyCars[j]=car.transform;
+                var frog=WorldThemes.MakeFrog(j,controller.lobbyRoot,true);frog.transform.localPosition=car.transform.TransformPoint(new Vector3(-1.38f,0,0))-controller.lobbyRoot.position;frog.transform.localScale=Vector3.one*.85f;frog.transform.localRotation=Quaternion.Euler(0,180,-6);controller.outfitViews[j]=frog.transform;
             }
             controller.cars=new Transform[4];controller.racingFrogs=new Transform[4];
             for(int i=0;i<4;i++){
@@ -42,13 +43,18 @@ namespace FroooFast.Editor
                 for(int j=0;j<3;j++){var frog=WorldThemes.MakeFrog(j,driver.transform,false);frog.transform.localPosition=new Vector3(-.70f,1.12f,-.1f);frog.transform.localScale=Vector3.one*.50f;}
                 var r=preview.Cars[i];car.transform.position=new Vector3(r.Position.X,track.Height(r.Station),r.Position.Z);car.transform.rotation=Quaternion.Euler(0,-r.Yaw*Mathf.Rad2Deg,0);
             }
-            var cameraObject=new GameObject("Chase camera");cameraObject.tag="MainCamera";var camera=cameraObject.AddComponent<Camera>();cameraObject.AddComponent<AudioListener>();camera.nearClipPlane=.12f;camera.farClipPlane=500;camera.fieldOfView=60;camera.backgroundColor=new Color(.67f,.80f,.70f);camera.clearFlags=CameraClearFlags.Skybox;camera.GetUniversalAdditionalCameraData();controller.chaseCamera=camera;
-            var sunObject=new GameObject("Golden swamp sunlight");var sun=sunObject.AddComponent<Light>();sun.type=LightType.Directional;sun.intensity=1.15f;sun.color=new Color(1,.95f,.83f);sun.shadows=LightShadows.Soft;sun.shadowStrength=.65f;sunObject.transform.rotation=Quaternion.Euler(48,-32,0);sun.GetUniversalAdditionalLightData();RenderSettings.sun=sun;
-            RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.43f,.5f,.43f);RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=95;RenderSettings.fogEndDistance=280;RenderSettings.fogColor=new Color(.7f,.82f,.72f);
+            var cameraObject=new GameObject("Chase camera");cameraObject.tag="MainCamera";var camera=cameraObject.AddComponent<Camera>();cameraObject.AddComponent<AudioListener>();camera.nearClipPlane=.12f;camera.farClipPlane=500;camera.fieldOfView=60;camera.backgroundColor=new Color(.67f,.80f,.70f);camera.clearFlags=CameraClearFlags.Skybox;camera.GetUniversalAdditionalCameraData().renderPostProcessing=true;camera.allowHDR=true;controller.chaseCamera=camera;
+            var sunObject=new GameObject("Golden swamp sunlight");var sun=sunObject.AddComponent<Light>();sun.type=LightType.Directional;sun.intensity=1.65f;sun.color=new Color(1,.95f,.83f);sun.shadows=LightShadows.Soft;sun.shadowStrength=.65f;sunObject.transform.rotation=Quaternion.Euler(48,-32,0);sun.GetUniversalAdditionalLightData();RenderSettings.sun=sun;
+            RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.62f,.63f,.58f);RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=95;RenderSettings.fogEndDistance=280;RenderSettings.fogColor=new Color(.7f,.82f,.72f);
             Shader skyShader=Shader.Find("Skybox/Procedural");Material sky=null;if(skyShader!=null){sky=new Material(skyShader){name="Swamp sky"};sky.SetColor("_SkyTint",new Color(.69f,.8f,.83f));sky.SetFloat("_AtmosphereThickness",.85f);RenderSettings.skybox=sky;}
             var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/FROOOFast/Settings/FROOOFastURP.asset");
             if(pipeline==null)throw new Exception("URP asset is missing. Run initial project setup.");
             GraphicsSettings.defaultRenderPipeline=pipeline;QualitySettings.renderPipeline=pipeline;pipeline.shadowDistance=105;EditorUtility.SetDirty(pipeline);
+            AddLook(controller.lobbyRoot.gameObject,false);
+            for(int i=0;i<3;i++)AddLook(controller.levelRoots[i],i==2);
+            foreach(Vector3 p in new[]{new Vector3(9,4.2f,-5.2f),new Vector3(5,4.2f,-5.2f),new Vector3(1,4.2f,-5.2f)}){
+                var lamp=new GameObject("Warm workshop lamp");lamp.transform.SetParent(controller.lobbyRoot,false);lamp.transform.localPosition=p;var light=lamp.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1,.71f,.34f);light.range=6;light.intensity=2;light.shadows=LightShadows.None;light.GetUniversalAdditionalLightData();
+            }
             // All generated meshes/materials are saved in one library, no hundreds of loose files.
             string artPath="Assets/FROOOFast/RaceArt.asset";
             // This is the one generated art library, never a user-supplied model folder.
@@ -59,17 +65,21 @@ namespace FroooFast.Editor
                 foreach(var mr in go.GetComponentsInChildren<MeshRenderer>(true))foreach(var m in mr.sharedMaterials)if(m!=null&&!EditorUtility.IsPersistent(m)&&seen.Add(m))objects.Add(m);
             }
             if(sky!=null)objects.Add(sky);
+            objects.Add(controller.tireSmokeMaterial);
+            foreach(var go in scene.GetRootGameObjects())foreach(var volume in go.GetComponentsInChildren<Volume>(true)){
+                if(volume.sharedProfile!=null&&seen.Add(volume.sharedProfile)){objects.Add(volume.sharedProfile);foreach(var component in volume.sharedProfile.components)if(seen.Add(component))objects.Add(component);}
+            }
             AssetDatabase.CreateAsset(objects[0],artPath);for(int i=1;i<objects.Count;i++)AssetDatabase.AddObjectToAsset(objects[i],artPath);
             Directory.CreateDirectory("Assets/FROOOFast/Prefabs");
             if(AssetDatabase.LoadMainAssetAtPath("Assets/FROOOFast/Prefabs/WhiteFrogSedan.prefab")!=null)AssetDatabase.DeleteAsset("Assets/FROOOFast/Prefabs/WhiteFrogSedan.prefab");
             PrefabUtility.SaveAsPrefabAsset(controller.cars[0].gameObject,"Assets/FROOOFast/Prefabs/WhiteFrogYaris.prefab");
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-            PlayerSettings.productName="FROOOFast";PlayerSettings.companyName="FROOOFast";PlayerSettings.bundleVersion="0.4.0";PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.runInBackground=true;PlayerSettings.colorSpace=ColorSpace.Linear;
+            PlayerSettings.productName="FROOOFast";PlayerSettings.companyName="FROOOFast";PlayerSettings.bundleVersion="0.5.0";PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.runInBackground=true;PlayerSettings.colorSpace=ColorSpace.Linear;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
             V2 pf=preview.Player.Forward;camera.transform.position=controller.cars[0].position+new Vector3(-pf.X*10.5f,4.6f,-pf.Z*10.5f);camera.transform.LookAt(controller.cars[0].position+new Vector3(pf.X*6,.9f,pf.Z*6));
             for(int j=0;j<3;j++){controller.levelRoots[j].SetActive(false);controller.lobbyCars[j].gameObject.SetActive(j==0);controller.outfitViews[j].gameObject.SetActive(j==0);}
             foreach(var car in controller.cars)car.gameObject.SetActive(false);
-            camera.transform.position=controller.lobbyRoot.position+new Vector3(-7.8f,4.3f,-10);camera.transform.LookAt(controller.lobbyRoot.position+new Vector3(1.2f,1.6f,1));
+            camera.transform.position=controller.lobbyRoot.position+new Vector3(-5,3,8.3f);camera.transform.LookAt(controller.lobbyRoot.position+new Vector3(-1.3f,1.9f,-2));
             EditorSceneManager.SaveScene(scene,ScenePath);AssetDatabase.SaveAssets();
             Directory.CreateDirectory("BuildReports");File.WriteAllText("BuildReports/layout-audit.json",JsonUtility.ToJson(new LayoutAudit{trees=RaceGeometry.TreesPlaced,minimumTreeClearance=controller.minimumTreeClearance,garageClearance=controller.garageClearance,straightStart=Math.Abs(track.Tangent(0).X)<.001f},true));
             Debug.Log("FROOO_RACE_SCENE_CREATED | "+artPath);
@@ -89,6 +99,13 @@ namespace FroooFast.Editor
         }
         [MenuItem("FROOOFast/Rebuild campaign and Windows player")]
         public static void BuildAll(){CreateLevel();Build();}
+        static void AddLook(GameObject root,bool kitchen){
+            var volume=root.AddComponent<Volume>();volume.isGlobal=true;volume.priority=1;var profile=ScriptableObject.CreateInstance<VolumeProfile>();profile.name=kitchen?"Warm breakfast light":"Soft swamp light";volume.sharedProfile=profile;
+            var tone=profile.Add<Tonemapping>(true);tone.mode.Override(TonemappingMode.ACES);
+            var colour=profile.Add<ColorAdjustments>(true);colour.postExposure.Override(.25f);colour.contrast.Override(8);colour.saturation.Override(8);
+            var balance=profile.Add<WhiteBalance>(true);balance.temperature.Override(kitchen?12:5);
+            var bloom=profile.Add<Bloom>(true);bloom.intensity.Override(.18f);bloom.threshold.Override(1.1f);bloom.scatter.Override(.55f);
+        }
         static Material VehicleMaterial(){
             var texture=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/FROOOFast/Vehicles/Textures/colormap.png");
             if(texture==null)throw new Exception("Kenney vehicle texture missing.");
