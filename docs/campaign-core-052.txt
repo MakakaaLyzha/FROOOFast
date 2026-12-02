@@ -1,0 +1,25 @@
+PASS No purchase without funds
+PASS Finish unlocks garden and pays
+PASS No duplicate reward
+PASS Earned currency buys sportscar
+PASS Owned car does not charge again
+PASS Invalid save normalizes safely
+PASS Level 0 car 0 finishes: 150,2854
+PASS Lap/distance statistics
+PASS Level 0 car 1 finishes: 145,6198
+PASS Lap/distance statistics
+PASS Level 0 car 2 finishes: 175,021
+PASS Lap/distance statistics
+PASS Level 1 car 0 finishes: 189,8507
+PASS Lap/distance statistics
+PASS Level 1 car 1 finishes: 150,3354
+PASS Lap/distance statistics
+PASS Level 1 car 2 finishes: 168,8808
+PASS Lap/distance statistics
+PASS Level 2 car 0 finishes: 176,1707
+PASS Lap/distance statistics
+PASS Level 2 car 1 finishes: 132,0315
+PASS Lap/distance statistics
+PASS Level 2 car 2 finishes: 225,417
+PASS Lap/distance statistics
+FAILURES=0

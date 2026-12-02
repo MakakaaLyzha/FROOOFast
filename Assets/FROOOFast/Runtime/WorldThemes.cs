@@ -61,8 +61,8 @@ namespace FroooFast
                 Vector3 shoulder=hip+V(side*.35f,.7f,0),elbow=hip+V(side*.64f,standing&&side<0?.65f:.30f,-.10f),hand=hip+V(side*(standing&&side<0?1.10f:.49f),standing&&side<0?.7f:.1f,-.25f);g.Tube(shoulder,elbow,.12f,skin);g.Tube(elbow,hand,.10f,skin);g.Sphere(hand,V(.19f,.09f,.17f),skin);
             }
             g.Tube(head+V(-.25f,-.12f,-.42f),head+V(.25f,-.12f,-.42f),.025f,dark);g.Sphere(hip+V(0,.9f,0),V(.52f,.13f,.43f),cloth);
-            if(outfit==1){g.Tube(head+V(0,.38f,0),head+V(0,.55f,0),.53f,cloth,.4f);g.Sphere(head+V(0,.4f,-.39f),V(.56f,.055f,.30f),cloth);}
-            if(outfit==2)foreach(float x in new[]{-.32f,.32f})g.Sphere(head+V(x,.32f,-.40f),V(.23f,.18f,.045f),new Color(.12f,.22f,.24f));
+            if(outfit==1){g.Tube(head+V(0,.61f,.04f),head+V(0,.77f,.04f),.51f,cloth,.37f);g.Sphere(head+V(0,.59f,-.39f),V(.55f,.04f,.30f),cloth);}
+            if(outfit==2)foreach(float x in new[]{-.32f,.32f})g.Sphere(head+V(x,.32f,-.51f),V(.23f,.18f,.035f),new Color(.12f,.22f,.24f));
             return g.Build("Frog outfit "+outfit,parent);
         }
     }

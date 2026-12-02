@@ -1,0 +1,6 @@
+Болото: True, time=154,0928, hits=0
+Сад: True, time=142,6872, hits=0
+Кухня: True, time=180,553, hits=1
+Buy/save/reload=True
+Errors=False
+PASS=True

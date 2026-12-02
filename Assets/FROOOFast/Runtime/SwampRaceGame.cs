@@ -15,9 +15,13 @@ namespace FroooFast
         public float minimumTreeClearance,garageClearance;
         private Race race;
         private float accumulator,hudScale,best,engineVolume;
-        private GUIStyle title,body,big,small;
+        private GUIStyle title,body,big,small,buttonStyle,emphasizedSmall;
+        private MeshRenderer[][] vehicleRenderers;
+        private bool[] vehicleVisible;
+        private readonly GUIContent centeredContent=new GUIContent();
         private bool stylesReady,recordSaved,testing,completeTest,startTest,reported,boostPreview;
         private bool soundEnabled=true,soundCheckPassed;
+        private bool hazardTest,hazardVerified;
         private string reportDirectory;
         private float testElapsed;
         private bool hadError;
@@ -35,16 +39,22 @@ namespace FroooFast
             try { float.TryParse(File.ReadAllText(BestPath),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out best); } catch { best=0; }
             string[] args=Environment.GetCommandLineArgs();testing=Array.IndexOf(args,"--race-smoke-test")>=0;completeTest=Array.IndexOf(args,"--race-complete-test")>=0;startTest=Array.IndexOf(args,"--race-start-test")>=0;campaignTest=Array.IndexOf(args,"--campaign-test")>=0; lobbyTest=Array.IndexOf(args,"--lobby-test")>=0;testing|=completeTest||startTest||campaignTest||lobbyTest;
             boostPreview=Array.IndexOf(args,"--boost-preview")>=0;testing|=boostPreview;
+            hazardTest=Array.IndexOf(args,"--hazard-test")>=0;testing|=hazardTest;
             for(int i=0;i+1<args.Length;i++)if(args[i]=="--level")selectedLevel=Mathf.Clamp(int.Parse(args[i+1]),0,2);
             if(testing){progress=new CampaignProgress();race=new Race(selectedLevel,0);}
+            for(int i=0;testing&&i+1<args.Length;i++)if(args[i]=="--outfit")progress.outfit=Mathf.Clamp(int.Parse(args[i+1]),0,2);
             for(int i=0;i+1<args.Length;i++)if(args[i]=="--race-report-dir")reportDirectory=args[i+1];
             if(testing&&string.IsNullOrEmpty(reportDirectory))reportDirectory=Application.persistentDataPath;
             Application.logMessageReceived+=WatchErrors;
             try{if(File.Exists(SettingsPath)){var settings=JsonUtility.FromJson<UserSettings>(File.ReadAllText(SettingsPath));if(settings!=null)soundEnabled=settings.soundEnabled;}}catch{soundEnabled=true;}
             SetSound(soundEnabled,false);
             if(testing){bool original=soundEnabled;SetSound(false,false);bool muted=AudioListener.volume==0;SetSound(true,false);soundCheckPassed=muted&&AudioListener.volume==1;SetSound(original,false);}
+            vehicleRenderers=new MeshRenderer[cars.Length][];vehicleVisible=new bool[cars.Length];
+            for(int i=0;i<cars.Length;i++){vehicleRenderers[i]=cars[i].GetComponentsInChildren<MeshRenderer>(true);vehicleVisible[i]=true;}
             PrepareMap();PrepareAudio();tireSmoke=new TireSmoke(cars,tireSmokeMaterial);MoveVisuals(true);
             ShowLobby();if(testing&&!lobbyTest)StartRace();
+            if(lobbyTest&&Array.IndexOf(args,"--outfit-preview")>=0){customizing=true;outfitTab=true;MoveLobbyCamera(true);}
+            if(hazardTest)StartCoroutine(CheckHazardsInPlayer());
             Debug.Log("FROOO_RACE_READY | "+SystemInfo.graphicsDeviceName);
         }
         public void SetSound(bool enabled,bool save){
@@ -94,7 +104,11 @@ namespace FroooFast
             chaseCamera.transform.rotation=Quaternion.Slerp(chaseCamera.transform.rotation,Quaternion.LookRotation(target+forward*(grid?6:2.2f)-chaseCamera.transform.position),1-Mathf.Exp(-9*Time.unscaledDeltaTime));
             chaseCamera.fieldOfView=Mathf.Lerp(chaseCamera.fieldOfView,grid?58:52+Mathf.Abs(player.Speed)*.08f,Time.unscaledDeltaTime*3);
             // A pursuing bot must not fill the camera when it drives through its position.
-            for(int i=1;i<cars.Length;i++){Vector3 delta=cars[i].position-chaseCamera.transform.position;foreach(var renderer in cars[i].GetComponentsInChildren<MeshRenderer>(true))renderer.enabled=delta.x*delta.x+delta.z*delta.z>25;}
+            for(int i=1;i<cars.Length;i++){
+                Vector3 delta=cars[i].position-chaseCamera.transform.position;bool visible=delta.x*delta.x+delta.z*delta.z>25;
+                if(vehicleVisible[i]==visible)continue;vehicleVisible[i]=visible;
+                foreach(var renderer in vehicleRenderers[i])renderer.enabled=visible;
+            }
         }
         void MoveVisuals(bool instant){
             for(int i=0;i<cars.Length;i++){Racer r=race.Cars[i];cars[i].position=new Vector3(r.Position.X,race.Track.Height(r.Station)+r.Bounce,r.Position.Z);float pitch=Mathf.Atan2(race.Track.Height(r.Station+1)-race.Track.Height(r.Station-1),2)*Mathf.Rad2Deg;cars[i].rotation=Quaternion.Euler(pitch,-r.Yaw*Mathf.Rad2Deg,-r.Steering*Mathf.Abs(r.Speed)*.035f);}
@@ -112,16 +126,23 @@ namespace FroooFast
             Vector2 min=new Vector2(float.MaxValue,float.MaxValue),max=new Vector2(float.MinValue,float.MinValue);
             foreach(V2 p in race.Track.Points){min=Vector2.Min(min,new Vector2(p.X,p.Z));max=Vector2.Max(max,new Vector2(p.X,p.Z));}
             mapCentre=(min+max)*.5f;float radius=1;foreach(V2 p in race.Track.Points)radius=Mathf.Max(radius,Vector2.Distance(new Vector2(p.X,p.Z),mapCentre));mapScale=92/radius;
-            mapTexture=new Texture2D(216,216,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear};Color[] pixels=new Color[216*216];
-            foreach(V2 p in race.Track.Points){int x=Mathf.RoundToInt(108+(p.X-mapCentre.x)*mapScale),y=Mathf.RoundToInt(108-(p.Z-mapCentre.y)*mapScale);
-                for(int dx=-4;dx<=4;dx++)for(int dy=-4;dy<=4;dy++)if(dx*dx+dy*dy<=16&&x+dx>=0&&x+dx<216&&y+dy>=0&&y+dy<216)pixels[(y+dy)*216+x+dx]=new Color(.72f,.71f,.67f);
+            const int resolution=512;float ratio=resolution/216f;mapTexture=new Texture2D(resolution,resolution,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear};Color[] pixels=new Color[resolution*resolution];
+            for(float station=0;station<race.Track.Length;station+=.6f){V2 p=race.Track.At(station);float x=256+(p.X-mapCentre.x)*mapScale*ratio,y=256-(p.Z-mapCentre.y)*mapScale*ratio;
+                int cx=Mathf.RoundToInt(x),cy=Mathf.RoundToInt(y);for(int dx=-11;dx<=11;dx++)for(int dy=-11;dy<=11;dy++){int px=cx+dx,py=cy+dy;if(px<0||px>=resolution||py<0||py>=resolution)continue;float alpha=Mathf.Clamp01(10-Vector2.Distance(new Vector2(px,py),new Vector2(x,y)));int index=py*resolution+px;if(alpha>pixels[index].a)pixels[index]=new Color(.72f,.71f,.67f,alpha);}
             }mapTexture.SetPixels(pixels);mapTexture.Apply();
         }
-        void Styles(){if(stylesReady)return;Font font=Font.CreateDynamicFontFromOSFont("Segoe UI",20);title=new GUIStyle{font=font,fontSize=42,fontStyle=FontStyle.Bold,normal={textColor=ink}};body=new GUIStyle{font=font,fontSize=21,normal={textColor=ink},wordWrap=true};big=new GUIStyle(title){fontSize=70};small=new GUIStyle(body){fontSize=15};stylesReady=true;}
+        void Styles(){if(stylesReady)return;Font font=Font.CreateDynamicFontFromOSFont("Segoe UI",20);title=new GUIStyle{font=font,fontSize=42,fontStyle=FontStyle.Bold,normal={textColor=ink}};body=new GUIStyle{font=font,fontSize=21,normal={textColor=ink},wordWrap=true};big=new GUIStyle(title){fontSize=70};small=new GUIStyle(body){fontSize=15};emphasizedSmall=new GUIStyle(small){fontStyle=FontStyle.BoldAndItalic};stylesReady=true;}
         static void Panel(float x,float y,float w,float h,float alpha=.91f){HudGraphics.Pill(new Rect(x,y,w,h),new Color(.075f,.08f,.075f,alpha));}
         void Text(string s,float x,float y,GUIStyle style,Color color){Color old=style.normal.textColor;style.normal.textColor=color;GUI.Label(new Rect(x,y,1150,150),s,style);style.normal.textColor=old;}
-        void Center(string s,float y,GUIStyle style,Color color){float width=style.CalcSize(new GUIContent(s)).x;Text(s,(1280-width)/2,y,style,color);}
-        bool Button(string label,Rect rect){GUIStyle style=new GUIStyle(GUI.skin.button){font=body.font,fontSize=20,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};foreach(var state in new[]{style.normal,style.hover,style.active}){state.background=HudGraphics.Rounded;state.textColor=Color.white;}style.hover.textColor=gold;Color old=GUI.backgroundColor;GUI.backgroundColor=new Color(.13f,.14f,.13f,.95f);bool pressed=GUI.Button(rect,label,style);GUI.backgroundColor=old;return pressed;}
+        void Center(string s,float y,GUIStyle style,Color color){centeredContent.text=s;float width=style.CalcSize(centeredContent).x;Text(s,(1280-width)/2,y,style,color);}
+        bool Button(string label,Rect rect){
+            if(buttonStyle==null){
+                buttonStyle=new GUIStyle(GUI.skin.button){font=body.font,fontSize=20,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+                foreach(var state in new[]{buttonStyle.normal,buttonStyle.hover,buttonStyle.active}){state.background=null;state.textColor=Color.white;}
+                buttonStyle.hover.textColor=gold;
+            }
+            HudGraphics.Pill(rect,new Color(.13f,.14f,.13f,.95f));return GUI.Button(rect,label,buttonStyle);
+        }
         string SoundLabel { get { return "ЗВУК: "+(soundEnabled?"ВКЛ":"ВЫКЛ")+"  [M]"; } }
         static string Clock(float time){return ((int)time/60).ToString("00")+":"+((int)time%60).ToString("00")+"."+((int)(time*100)%100).ToString("00");}
         void OnGUI(){
@@ -133,11 +154,18 @@ namespace FroooFast
             if(race.State==RaceState.Paused){Panel(385,155,510,440,.97f);Center("ПАУЗА",207,title,ink);if(Button("ПРОДОЛЖИТЬ / ESC",new Rect(420,281,440,48)))race.TogglePause();if(Button("НАЧАТЬ ЗАНОВО / ENTER",new Rect(420,341,440,48)))StartRace();if(Button(SoundLabel,new Rect(420,401,440,48)))SetSound(!soundEnabled,true);if(Button("В ГАРАЖ",new Rect(420,461,440,48)))ShowLobby();if(Button("ВЫЙТИ / Q",new Rect(420,521,440,48)))Application.Quit();}
             if(race.State==RaceState.Finished)ResultsGUI();
         }
-        [Serializable]class TestReport { public bool passed;public string unity,gpu,state;public float time,speed,progress;public int gates,frames;public bool errors,soundToggleVerified;public float smokeEmitted;public bool greenMapArrow;public float treeClearance,garageClearance; }
+        IEnumerator CheckHazardsInPlayer(){
+            race.State=RaceState.Racing;var p=race.Player;Transform pit=hazards[selectedLevel].potholes[0];p.Position=new V2(pit.position.x,pit.position.z);p.Speed=25;hazards[selectedLevel].Step();bool slowed=p.PotholeHits==1&&p.Speed<18;
+            yield return new WaitForEndOfFrame();Transform obstacle=hazards[selectedLevel].obstacles[0];p.Position=new V2(obstacle.position.x,obstacle.position.z);p.Speed=25;p.HazardCooldown=0;hazards[selectedLevel].Step();hazardVerified=slowed&&p.ObstacleHits==1&&p.Knockback.Length>5;hadError|=!hazardVerified;
+            p.Progress=race.Track.Length*.21f;MoveVisuals(true);yield return new WaitForSecondsRealtime(.18f);reported=true;yield return WriteTestReport();
+        }
+        [Serializable]class TestReport { public bool passed;public string unity,gpu,state;public float time,speed,progress;public int gates,frames,potholeHits,obstacleHits,width,height;public bool errors,soundToggleVerified,hazardVerified;public float smokeEmitted;public bool greenMapArrow;public float treeClearance,garageClearance; }
         IEnumerator WriteTestReport(){
             Directory.CreateDirectory(reportDirectory);yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(reportDirectory,lobbyTest?"lobby.png":startTest?"start.png":completeTest?"finish.png":"race.png"));yield return null;
             var report=new TestReport{unity=Application.unityVersion,gpu=SystemInfo.graphicsDeviceName,state=race.State.ToString(),time=race.Time,speed=race.Player.Speed,progress=race.Player.Progress,gates=race.Player.Gate,frames=Time.frameCount,errors=hadError,soundToggleVerified=soundCheckPassed,smokeEmitted=tireSmoke.Emitted,greenMapArrow=HudGraphics.Lime.g>.9f,treeClearance=minimumTreeClearance,garageClearance=garageClearance};
+            report.potholeHits=race.Player.PotholeHits;report.obstacleHits=race.Player.ObstacleHits;report.hazardVerified=hazardVerified;report.width=Screen.width;report.height=Screen.height;
             report.passed=!hadError&&report.frames>10&&soundCheckPassed&&(lobbyTest?race.State==RaceState.Menu:startTest?race.State==RaceState.Countdown:completeTest?race.State==RaceState.Finished&&race.Player.Gate==25:race.Player.Progress>20);
+            if(hazardTest)report.passed=!hadError&&soundCheckPassed&&hazardVerified;
             File.WriteAllText(Path.Combine(reportDirectory,lobbyTest?"lobby-test.json":startTest?"start-test.json":completeTest?"complete-test.json":"smoke-test.json"),JsonUtility.ToJson(report,true));
             yield return new WaitForSecondsRealtime(.8f);Application.Quit(report.passed?0:1);
         }

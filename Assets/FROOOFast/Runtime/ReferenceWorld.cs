@@ -62,7 +62,7 @@ namespace FroooFast
             for(int i=0;i<10;i++){float x=-9.5f+i*.82f;props.Tube(V(x,3.15f,-10.7f),V(x+.15f,3.8f,-10.7f),.045f,Steel);Ring(props,V(x+.15f,3.86f,-10.7f),.15f,.035f,Steel,true);}
             Box(props,V(-1.9f,1,-9),V(1.4f,1.8f,.9f),new Color(.65f,.15f,.1f));for(int i=0;i<5;i++)props.Tube(V(-2.4f,.35f+i*.32f,-8.52f),V(-1.4f,.35f+i*.32f,-8.52f),.025f,Steel);
             for(int i=0;i<6;i++){Vector3 p=V(-8+i*.7f,1.9f,-9);props.Tube(p,p+Vector3.up*.65f,.14f,new Color(.29f,.48f,.29f));props.Tube(p+Vector3.up*.65f,p+Vector3.up*.8f,.07f,Steel);}
-            Tyre(props,V(-10.6f,1.1f,-3.8f),.9f);Tyre(props,V(.6f,2.6f,-4.35f),.75f);Tyre(props,V(-10.2f,.8f,4),.7f);
+            Tyre(props,V(-10.6f,1.1f,-3.8f),.9f);Tyre(props,V(.6f,2.6f,-3.72f),.75f);Tyre(props,V(-10.2f,.8f,4),.7f);
             for(int i=0;i<3;i++){props.Tube(V(-10.4f,.05f+i*.45f,-6.5f),V(-10.4f,.45f+i*.45f,-6.5f),.9f,Dark);}
             foreach(Vector3 p in new[]{V(-10,0,-3.4f),V(.1f,0,-6.6f)}){Lathe(props,p,new[]{new Vector2(.7f,0),new Vector2(.82f,.12f),new Vector2(.82f,1.65f),new Vector2(.7f,1.8f)},new Color(.24f,.4f,.24f));for(int j=0;j<3;j++)Ring(props,p+Vector3.up*(.2f+j*.65f),.83f,.045f,Steel);}
             for(int i=0;i<4;i++){Vector3 p=V(-10+i*3.5f,4.6f,-4.5f);props.Tube(p,p+Vector3.up*.5f,.025f,Dark);Lathe(props,p,new[]{new Vector2(.42f,0),new Vector2(.37f,.17f),new Vector2(.14f,.3f)},Dark);props.Sphere(p,V(.32f,.035f,.32f),new Color(1,.81f,.43f),12);}

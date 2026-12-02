@@ -1,0 +1,7 @@
+PASS Full vehicle footprint remains inside barriers at all headings on three tracks
+PASS Car escapes a broadside wall contact under throttle without reset
+PASS Mandarin impact slows, pushes and lifts the car
+PASS Contact cooldown prevents repeated impact in one collision
+PASS Pothole slows once on entry, without repeated multiplicative braking
+PASS Throttle still moves the car through a pothole
+FAILURES=0

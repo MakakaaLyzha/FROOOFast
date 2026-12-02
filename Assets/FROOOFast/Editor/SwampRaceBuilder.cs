@@ -62,7 +62,7 @@ namespace FroooFast.Editor
             var objects=new List<UnityEngine.Object>();var seen=new HashSet<UnityEngine.Object>();
             foreach(var go in scene.GetRootGameObjects()){
                 foreach(var mf in go.GetComponentsInChildren<MeshFilter>(true))if(mf.sharedMesh!=null&&!EditorUtility.IsPersistent(mf.sharedMesh)&&seen.Add(mf.sharedMesh))objects.Add(mf.sharedMesh);
-                foreach(var mr in go.GetComponentsInChildren<MeshRenderer>(true))foreach(var m in mr.sharedMaterials)if(m!=null&&!EditorUtility.IsPersistent(m)&&seen.Add(m))objects.Add(m);
+                foreach(var mr in go.GetComponentsInChildren<MeshRenderer>(true))foreach(var m in mr.sharedMaterials)if(m!=null&&!EditorUtility.IsPersistent(m)&&seen.Add(m)){objects.Add(m);foreach(string property in new[]{"_BaseMap","_BumpMap"})if(m.HasProperty(property)){var texture=m.GetTexture(property);if(texture!=null&&!EditorUtility.IsPersistent(texture)&&seen.Add(texture))objects.Add(texture);}}
             }
             if(sky!=null)objects.Add(sky);
             objects.Add(controller.tireSmokeMaterial);
@@ -74,7 +74,7 @@ namespace FroooFast.Editor
             if(AssetDatabase.LoadMainAssetAtPath("Assets/FROOOFast/Prefabs/WhiteFrogSedan.prefab")!=null)AssetDatabase.DeleteAsset("Assets/FROOOFast/Prefabs/WhiteFrogSedan.prefab");
             PrefabUtility.SaveAsPrefabAsset(controller.cars[0].gameObject,"Assets/FROOOFast/Prefabs/WhiteFrogYaris.prefab");
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-            PlayerSettings.productName="FROOOFast";PlayerSettings.companyName="FROOOFast";PlayerSettings.bundleVersion="0.5.0";PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.runInBackground=true;PlayerSettings.colorSpace=ColorSpace.Linear;
+            PlayerSettings.productName="FROOOFast";PlayerSettings.companyName="FROOOFast";PlayerSettings.bundleVersion="0.5.2";PlayerSettings.defaultScreenWidth=1280;PlayerSettings.defaultScreenHeight=720;PlayerSettings.fullScreenMode=FullScreenMode.Windowed;PlayerSettings.runInBackground=true;PlayerSettings.colorSpace=ColorSpace.Linear;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
             V2 pf=preview.Player.Forward;camera.transform.position=controller.cars[0].position+new Vector3(-pf.X*10.5f,4.6f,-pf.Z*10.5f);camera.transform.LookAt(controller.cars[0].position+new Vector3(pf.X*6,.9f,pf.Z*6));
             for(int j=0;j<3;j++){controller.levelRoots[j].SetActive(false);controller.lobbyCars[j].gameObject.SetActive(j==0);controller.outfitViews[j].gameObject.SetActive(j==0);}

@@ -1,0 +1,22 @@
+{
+    "passed": true,
+    "unity": "6000.3.29f1",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "state": "Racing",
+    "time": 0.4499998986721039,
+    "speed": 11.243619918823243,
+    "progress": 203.34222412109376,
+    "gates": 0,
+    "frames": 13,
+    "potholeHits": 1,
+    "obstacleHits": 1,
+    "width": 1600,
+    "height": 700,
+    "errors": false,
+    "soundToggleVerified": true,
+    "hazardVerified": true,
+    "smokeEmitted": 284.26824951171877,
+    "greenMapArrow": true,
+    "treeClearance": 1.8313121795654297,
+    "garageClearance": 9.199999809265137
+}

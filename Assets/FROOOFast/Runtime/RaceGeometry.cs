@@ -8,8 +8,10 @@ namespace FroooFast
     /// <summary>Original, deterministic meshes. Static scenery is batched by material.</summary>
     public sealed class RaceGeometry
     {
-        sealed class Part { public List<Vector3> Vertices=new List<Vector3>(),Normals=new List<Vector3>();public List<int> Indices=new List<int>();public Color Color; }
+        sealed class Part { public List<Vector3> Vertices=new List<Vector3>(),Normals=new List<Vector3>();public List<Vector2> UV=new List<Vector2>();public List<int> Indices=new List<int>();public Color Color; }
         readonly Dictionary<Color,Part> parts=new Dictionary<Color,Part>();
+        readonly bool textureCoordinates;
+        public RaceGeometry(bool textureCoordinates=false){this.textureCoordinates=textureCoordinates;}
         public static readonly Color Bark=new Color(.43f,.30f,.17f),Leaf=new Color(.35f,.60f,.28f),Cream=new Color(.91f,.86f,.65f),Metal=new Color(.55f,.64f,.65f);
         public static int TreesPlaced;
         public static float MinimumTreeClearance,GarageClearance;
@@ -21,13 +23,14 @@ namespace FroooFast
         void SmoothFace(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,Vector3 na,Vector3 nb,Vector3 nc,Vector3 nd){
             if(Vector3.Dot(Vector3.Cross(b-a,c-a),na+nb+nc+nd)<0){Vector3 swap=b;b=d;d=swap;swap=nb;nb=nd;nd=swap;}
             Part p;if(!parts.TryGetValue(color,out p)){p=new Part{Color=color};parts.Add(color,p);}
-            int n=p.Vertices.Count;p.Vertices.AddRange(new[]{a,b,c,d});p.Normals.AddRange(new[]{na.normalized,nb.normalized,nc.normalized,nd.normalized});p.Indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            int n=p.Vertices.Count;p.Vertices.AddRange(new[]{a,b,c,d});p.Normals.AddRange(new[]{na.normalized,nb.normalized,nc.normalized,nd.normalized});p.Indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});if(textureCoordinates)p.UV.AddRange(new[]{Vector2.zero,Vector2.zero,Vector2.zero,Vector2.zero});
         }
         public void Sphere(Vector3 center,Vector3 size,Color color,int detail=12){
             for(int i=0;i<detail;i++)for(int j=0;j<detail*2;j++){
                 Vector3 a=SpherePoint(i,j,detail),b=SpherePoint(i+1,j,detail),c=SpherePoint(i+1,j+1,detail),d=SpherePoint(i,j+1,detail);
                 Vector3 inverse=new Vector3(1/size.x,1/size.y,1/size.z);
                 SmoothFace(center+Vector3.Scale(a,size),center+Vector3.Scale(b,size),center+Vector3.Scale(c,size),center+Vector3.Scale(d,size),color,Vector3.Scale(a,inverse),Vector3.Scale(b,inverse),Vector3.Scale(c,inverse),Vector3.Scale(d,inverse));
+                if(textureCoordinates){var uv=parts[color].UV;int last=uv.Count-4;uv[last]=new Vector2(j/(detail*2f),i/(float)detail);uv[last+1]=new Vector2(j/(detail*2f),(i+1)/(float)detail);uv[last+2]=new Vector2((j+1)/(detail*2f),(i+1)/(float)detail);uv[last+3]=new Vector2((j+1)/(detail*2f),i/(float)detail);}
             }
         }
         static Vector3 SpherePoint(int i,int j,int detail){float a=i*Mathf.PI/detail,b=j*Mathf.PI/detail;return new Vector3(Mathf.Sin(a)*Mathf.Cos(b),Mathf.Cos(a),Mathf.Sin(a)*Mathf.Sin(b));}
@@ -40,7 +43,7 @@ namespace FroooFast
         }
         public GameObject Build(string name,Transform parent=null){
             GameObject root=new GameObject(name);if(parent!=null)root.transform.SetParent(parent,false);
-            foreach(Part p in parts.Values){GameObject child=new GameObject("Mesh");child.transform.SetParent(root.transform,false);Mesh mesh=new Mesh{name=name+" geometry",indexFormat=IndexFormat.UInt32};mesh.SetVertices(p.Vertices);mesh.SetTriangles(p.Indices,0);mesh.SetNormals(p.Normals);mesh.RecalculateBounds();
+            foreach(Part p in parts.Values){GameObject child=new GameObject("Mesh");child.transform.SetParent(root.transform,false);Mesh mesh=new Mesh{name=name+" geometry",indexFormat=IndexFormat.UInt32};mesh.SetVertices(p.Vertices);mesh.SetTriangles(p.Indices,0);mesh.SetNormals(p.Normals);if(textureCoordinates){mesh.SetUVs(0,p.UV);mesh.RecalculateTangents();}mesh.RecalculateBounds();
                 child.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=child.AddComponent<MeshRenderer>();var material=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=p.Color,name=name+" material"};material.SetFloat("_Smoothness",.3f);renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.On;}
             return root;
         }
